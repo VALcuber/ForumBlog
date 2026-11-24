@@ -19,7 +19,7 @@ class User_profileController extends Controller {
         }
 
         if(isset($_FILES['image'])){
-            $id = $this->get_decrypted_post_data();
+            $id = $this->current_user();
             $this->image_upload();
             $logo = $this->model->check_logo($id['id']);
             $this->setLogo($logo);
@@ -59,7 +59,7 @@ class User_profileController extends Controller {
 
     private function image_upload(){
 
-        $id = $this->get_decrypted_post_data();
+        $id = $this->current_user();
         // Checking for sending file
         if(isset($_FILES['image'])){
             $errors = array();
@@ -95,7 +95,7 @@ class User_profileController extends Controller {
 
     private function user_forum_posts(){
 
-        $id = $this->get_decrypted_post_data();
+        $id = $this->current_user();
 
         $result_forum_HTML = '';
 
@@ -104,11 +104,12 @@ class User_profileController extends Controller {
 
         for ($i = 0; $i < $count_user_posts; $i++) {
             $user_posts_category_from_bd = $user_posts_array[$i]['Category'];
+            $user_posts_subcategory_from_bd = $user_posts_array[$i]['Subcategory'];
             $user_posts_description_from_bd = $user_posts_array[$i]['Description'];
             $user_posts_part_from_bd = $user_posts_array[$i]['Part'];
 
             $user_posts = <<<"EOT"
-<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
+<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_subcategory_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
 EOT;
             $result_forum_HTML .= $user_posts;
         }
@@ -117,7 +118,7 @@ EOT;
 
     private function user_blog_posts(){
 
-        $id = $this->get_decrypted_post_data();
+        $id = $this->current_user();
 
         $result_blog_HTML = '';
 
@@ -126,11 +127,12 @@ EOT;
 
         for ($i = 0; $i < $count_user_posts; $i++) {
             $user_posts_category_from_bd = $user_posts_array[$i]['Category'];
+            $user_posts_subcategory_from_bd = $user_posts_array[$i]['Subcategory'];
             $user_posts_description_from_bd = $user_posts_array[$i]['Description'];
             $user_posts_part_from_bd = $user_posts_array[$i]['Part'];
 
             $user_posts = <<<"EOT"
-<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
+<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_subcategory_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
 EOT;
             $result_blog_HTML .= $user_posts;
         }

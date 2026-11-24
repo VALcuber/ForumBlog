@@ -1,5 +1,21 @@
 <?php
 
+// ---- Sessions -------------------------------------------------------------
+// Must run before any output. The cookie holds only a random session id,
+// the data itself ($_SESSION) stays on the server.
+$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+$sessionLifetime = 60 * 60 * 24 * 30; // 30 days: how long a user stays logged in
+
+ini_set('session.use_strict_mode', '1');   // the server never accepts a session id it did not create
+ini_set('session.use_only_cookies', '1');  // no ?PHPSESSID=... in URLs
+ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
+
+session_name('FBSESSID');
+// PHP 7.2 has no "samesite" option, so it is added through the path (works the same way)
+session_set_cookie_params($sessionLifetime, '/; samesite=Lax', '', $isHttps, true);
+session_start();
+// ---------------------------------------------------------------------------
+
 define("ROOT", dirname(__FILE__));
 define("PATH_C", ROOT. "/controllers/");
 define("PATH_M", ROOT. "/models/");
@@ -8,9 +24,9 @@ define("PATH_V", ROOT. "/views/");
 $env = [];	// Global array which consist all parameters app
 $env['route'] = $_POST['route'] ?? '';
 
-include ("conf/db.php");
-include ("conf/router.php");
-include ("conf/google_oauth.php"); // Include Google OAuth configuration
+include("conf/db.php");
+include("conf/router.php");
+include("conf/google_oauth.php"); // Include Google OAuth configuration
 
 // Initialisation
 $env['id'] = $_POST['id']?? '';

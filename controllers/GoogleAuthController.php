@@ -132,8 +132,6 @@ class GoogleAuthController extends Controller {
             }
 
             $userId = $existingUser['id'];
-
-            $this->encrypting_data($existingUser);
         }
         else {
             // Create new user with Google data
@@ -149,15 +147,12 @@ class GoogleAuthController extends Controller {
             ];
 
             $userId = $this->model->createGoogleUser($userData);
-
-            //Search user in DB
-            $existingUser_after_create = $this->model->getUserByGoogleIdOrEmail($userInfo['id'], $userInfo['email']);
-
-            $this->encrypting_data($existingUser_after_create);
         }
 
-        // Create token for user
-        $this->pageData['id_login'] = $env['token'] = $this->LogIn($userId);
+        // Log the user in (new session id + user id in the session)
+        if (!$this->login_user($userId)) {
+            throw new Exception('Could not log the user in');
+        }
 
         // Redirect on main page
         header('Location: /');

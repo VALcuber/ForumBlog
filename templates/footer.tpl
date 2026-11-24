@@ -354,10 +354,6 @@
 
         </div> <!-- Form for adding content -->
 
-        <form id="hiddenPostForm" method="POST" style="display: none;">
-            <input type="hidden" name="token" value="<?= htmlspecialchars($pageData['id_login']) ?>">
-        </form> <!-- Token form -->
-
         <aside class="add-article-menu flex-column p-3">
             <button class="add-article-menu__close-btn">
                 <i class="bi bi-x"></i>
@@ -419,40 +415,39 @@
             <?= $pageData['script_page_pagination'] ?>
 
             <?php if (!empty($pageData['category_error'])): ?>
-            <script>
-                // The server rejected the category name: reopen the form and put the typed values back.
-                // Plain DOMContentLoaded (not $(fn)) so that it runs after the handlers registered in index.js
-                document.addEventListener('DOMContentLoaded', function () {
-                    var data = <?= json_encode($pageData['category_form_data'] ?? new stdClass(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-                    var modal = $('#forum_blog_formModal');
-                    var trigger = $('[data-act]').filter(function () {
-                        return $(this).data('act') === data.target;
-                    })[0];
+                <script>
+                    // The server rejected the category name: reopen the form and put the typed values back.
+                    // Plain DOMContentLoaded (not $(fn)) so that it runs after the handlers registered in index.js
+                    document.addEventListener('DOMContentLoaded', function () {
+                        var data = <?= json_encode($pageData['category_form_data'] ?? new stdClass(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+                        var modal = $('#forum_blog_formModal');
+                        var trigger = $('[data-act]').filter(function () {
+                            return $(this).data('act') === data.target;
+                        })[0];
 
-                    if (!trigger) { return; }
+                        if (!trigger) { return; }
 
-                    modal.one('shown.bs.modal', function () {
-                        var fields = {
-                            'category-input': data.Category,
-                            'category-desc-input': data.Category_Description,
-                            'subcategory-input': data.Subcategory,
-                            'description-input': data.Description
-                        };
-                        Object.keys(fields).forEach(function (id) {
-                            var el = document.getElementById(id);
-                            if (el) { el.value = fields[id] || ''; }
+                        modal.one('shown.bs.modal', function () {
+                            var fields = {
+                                'category-input': data.Category,
+                                'category-desc-input': data.Category_Description,
+                                'subcategory-input': data.Subcategory,
+                                'description-input': data.Description
+                            };
+                            Object.keys(fields).forEach(function (id) {
+                                var el = document.getElementById(id);
+                                if (el) { el.value = fields[id] || ''; }
+                            });
+                            var nameInput = document.getElementById('category-input');
+                            if (nameInput) { nameInput.dispatchEvent(new Event('input')); }
                         });
-                        var nameInput = document.getElementById('category-input');
-                        if (nameInput) { nameInput.dispatchEvent(new Event('input')); }
-                    });
 
-                    modal.modal('show', trigger);
-                });
-            </script>
+                        modal.modal('show', trigger);
+                    });
+                </script>
             <?php endif; ?>
 
         </footer>
     </body>
-
 
 </html>

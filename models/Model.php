@@ -86,7 +86,8 @@ class Model{
         else {
             $resc=$smtpc->fetch(PDO::FETCH_ASSOC);
             foreach ($resc as $k => $v) {
-                if (!mb_check_encoding($v, 'UTF-8')) {
+                // preg_match with /u checks UTF-8 validity and, unlike mb_check_encoding(), needs no mbstring
+                if (!preg_match('//u', (string)$v)) {
                     echo "Проблема с [$k]: не UTF-8<br>";
                 }
             }
@@ -162,6 +163,21 @@ class Model{
         $smtpt->execute();
 
         return $smtpt->fetchall(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Fresh data of the logged-in user by id (used by Controller::current_user()).
+     * Returns false if there is no such user.
+     */
+    public function get_user_by_id($id) {
+
+        $sql = "SELECT `id`, `first_name`, `last_name`, `nickname`, `status`, `logo` FROM `users` WHERE `id` = :id";
+
+        $smtpc = $this->db->prepare($sql);
+        $smtpc->bindValue(":id", (int)$id, PDO::PARAM_INT);
+        $smtpc->execute();
+
+        return $smtpc->fetch(PDO::FETCH_ASSOC);
     }
 
     /**

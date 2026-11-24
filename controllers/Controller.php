@@ -7,6 +7,7 @@ class Controller{
     public $env;
     protected $pageData = array();
     protected $logo;
+    private $current_user_cache = false; // false = not loaded yet in this request
 
     public function __construct() {
         $this->view = new View();
@@ -26,62 +27,55 @@ class Controller{
 
             $user_data = $this->model->checkUser();
 
-            $this->pageData['id_login'] = $env['token'] = $this->LogIn($user_data['id']);
-
-            $this->encrypting_data($user_data);
-
-            if($env['token'] == ''){
-                header('Location: /');
-                exit; // Prevent form resubmission
-            } else {
-                // Successful login - redirect
-                header("Location: /");
-                exit; // Prevent form resubmission
+            // checkUser() returns an array without 'id' when the email/password pair is wrong
+            if (!empty($user_data['id'])) {
+                $this->login_user($user_data['id']);
             }
+
+            header('Location: /');
+            exit; // Prevent form resubmission
         } //Check login info
-        $userID = $this->token_check();
 
-        if(isset($env['token']) && $env['token'] !=''){
+        $data_users = $this->current_user(); // array of the logged-in user or null
 
-            if($userID == true) {
-                $data_users = $this->get_decrypted_post_data();
-                $env['id'] = $data_users['id'];
-                $this->pageData['theme'] = $this->model->get_user_theme($env['id']);
-                $this->pageData['nickname'] = $data_users['nickname'];
-                $env['status'] = $data_users['status'];
-                $user_logo = $this->model->check_logo($data_users['id']);
+        if($data_users !== null){
 
-                if ($user_logo['logo'] == 'none') {
-                    $Fn = str_split($data_users['first_name']);
-                    $Ln = str_split($data_users['last_name']);
-                    $this->pageData['id_state'] = 'login';
-                    $result_Fn_Ln_arr = $Fn['0'] . $Ln['0'];
+            $env['id'] = $data_users['id'];
+            $this->pageData['theme'] = $this->model->get_user_theme($env['id']);
+            $this->pageData['nickname'] = $data_users['nickname'];
+            $env['status'] = $data_users['status'];
+            $user_logo = $this->model->check_logo($data_users['id']);
 
-                } else {
-                    $result_Fn_Ln_arr = '<img class="toggle-btns header__profile text-center d-none d-sm-block rounded-circle" src="' . $user_logo['logo'] . '">';
-                    $this->pageData['id_state'] = 'login';
-                }
+            if ($user_logo['logo'] == 'none') {
+                $Fn = str_split($data_users['first_name']);
+                $Ln = str_split($data_users['last_name']);
+                $this->pageData['id_state'] = 'login';
+                $result_Fn_Ln_arr = $Fn['0'] . $Ln['0'];
 
-                $user_menu_winwow = 'user-menu';
-                $this->pageData['user_menu_window'] = $user_menu_winwow;
+            } else {
+                $result_Fn_Ln_arr = '<img class="toggle-btns header__profile text-center d-none d-sm-block rounded-circle" src="' . $user_logo['logo'] . '">';
+                $this->pageData['id_state'] = 'login';
+            }
 
-                if ($data_users['status'] == 'admin') {
-                    // Manage hidden class through cookie
-                    if (isset($_COOKIE['admin_panel']) && $_COOKIE['admin_panel'] == '0') {
-                        $this->pageData['admin_panel_hidden'] = 'hidden';
-                    }
-                    else {
-                        $this->pageData['admin_panel_hidden'] = '';
-                    }
-                    $adminPanel = $this->admin_panel();
-                    $admin_panel_switch = $this->admin_panel_switch();
+            $user_menu_winwow = 'user-menu';
+            $this->pageData['user_menu_window'] = $user_menu_winwow;
+
+            if ($data_users['status'] == 'admin') {
+                // Manage hidden class through cookie
+                if (isset($_COOKIE['admin_panel']) && $_COOKIE['admin_panel'] == '0') {
+                    $this->pageData['admin_panel_hidden'] = 'hidden';
                 }
                 else {
-                    $adminPanel = '';
-                    $admin_panel_switch = null;
+                    $this->pageData['admin_panel_hidden'] = '';
                 }
+                $adminPanel = $this->admin_panel();
+                $admin_panel_switch = $this->admin_panel_switch();
             }
-        } //Check token
+            else {
+                $adminPanel = '';
+                $admin_panel_switch = null;
+            }
+        } //Logged-in user
         else{
             $this->pageData['user_menu_window'] = '';
             $this->pageData['id_state'] = 'no_login';
@@ -102,11 +96,10 @@ class Controller{
         } // For transparent background on links
 
         if($env['act'] == 'Exit'){
-            $this->deleteToken();
+            $this->logout_user();
             header('Location: /');
+            exit;
         }
-
-        $this->pageData['id_login'] = $env['token']; //Send data into hidden form
 
         if($env['act']=='Register'){
             $this->model->SingIn();
@@ -381,153 +374,74 @@ EOT;
 EOT;
     }
 
-    protected function LogIn($login){
+    // ---- Authorization on PHP sessions -------------------------------------
 
-        try {
-            // Generate a secure random token and convert it to hexadecimal format
-            $token = bin2hex(random_bytes(32));
-        }
-        catch (Exception $e) {
-            // Handle the error if random_bytes() fails
-            echo "Token generation error: " . $e->getMessage();
-            // Set token to an empty string (or you can return false/null depending on logic)
-            $token = '';
-        }
+    /**
+     * Logs the user in: gives the session a new id (protection against session fixation)
+     * and remembers only the user id. Call it after the password / Google check succeeded.
+     */
+    protected function login_user($user_id) {
+        $user_id = (int)$user_id;
 
-        $tokenFile = $_SERVER['DOCUMENT_ROOT'] . '/assets/js/tokens.json';
-
-        $tokens = [];
-
-        if (file_exists($tokenFile)) {
-            $tokens = json_decode(file_get_contents($tokenFile), true);
+        if ($user_id <= 0) {
+            return false;
         }
 
-        // Remove all old tokens for this user_id
-        foreach ($tokens as $tk => $info) {
-            if ($info == $login) {
-                unset($tokens[$tk]);
+        session_regenerate_id(true);
+        $_SESSION['user_id'] = $user_id;
+        $this->current_user_cache = false;
+
+        return true;
+    }
+
+    /**
+     * Logs the user out: clears the session data, the cookie and the session on the server.
+     */
+    protected function logout_user() {
+        $_SESSION = [];
+
+        if (ini_get('session.use_cookies')) {
+            $p = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+        }
+
+        session_destroy();
+        $this->current_user_cache = false;
+    }
+
+    /**
+     * The logged-in user (fresh data from the DB, once per request) or null for a guest.
+     * Keys: id, first_name, last_name, nickname, status, logo.
+     */
+    protected function current_user() {
+        if ($this->current_user_cache !== false) {
+            return $this->current_user_cache;
+        }
+
+        $this->current_user_cache = null;
+
+        if (!empty($_SESSION['user_id'])) {
+            $user = $this->model->get_user_by_id($_SESSION['user_id']);
+
+            if ($user) {
+                $this->current_user_cache = $user;
+            } else {
+                // The user was deleted while the session was alive
+                $this->logout_user();
             }
         }
 
-        $tokens[$token] = $login;
-        file_put_contents($tokenFile, json_encode($tokens, JSON_PRETTY_PRINT));
+        return $this->current_user_cache;
+    }
 
-        return $token;
-    } // Create and bind token to user
+    /**
+     * @deprecated Old name from the cookie/file scheme. Use current_user().
+     */
+    protected function get_decrypted_post_data() {
+        return $this->current_user();
+    }
 
-    private function load_tokens() {
-        $tokens_file = $_SERVER['DOCUMENT_ROOT'] . '/assets/js/tokens.json';  // token file
-
-        if (!file_exists($tokens_file)) {
-            return [];
-        }
-
-        $json = file_get_contents($tokens_file);
-        return json_decode($json, true) ?? [];
-    } //Read token from file
-
-    private function token_check(){
-        global $env;
-        $tokens_data = key($this->load_tokens());
-
-        if (isset($tokens_data)) {
-            $env['token'] = $tokens_data;
-            return $tokens_data;
-        }
-
-        return false;
-
-    } //Check tokens
-
-    private function deleteToken() {
-        global $env;
-
-        $file = $_SERVER['DOCUMENT_ROOT'] . '/assets/js/tokens.json';  // token file
-
-
-        // Check file
-        if (file_exists($file)) {
-            // Read file
-            $file_contents = file_get_contents($file);
-
-            // Decode JSON in array
-            $tokens_data = json_decode($file_contents, true);
-
-            // Check decode file
-            if ($tokens_data === null) {
-                echo "Error reading data from file.";
-                die;
-            }
-
-            // Token which we want to delete
-            $token_to_delete = key($tokens_data); // Token value
-
-            // Search and delete token
-            if (isset($tokens_data[$token_to_delete])) {
-                unset($tokens_data[$token_to_delete]);  // Delete token by key
-
-                // rewrite file with updated data
-                file_put_contents($file, json_encode($tokens_data, JSON_PRETTY_PRINT));
-
-            }
-        }
-
-    } //Delete token
-
-    private function generate_crypto_keys(){
-        $cipher = 'AES-256-CBC'; // encrypt type
-
-        $key = hash('sha256', 'some data for key crypt');           //encrypt key
-        $iv = openssl_random_pseudo_bytes(openssl_cipher_iv_length($cipher)); //Initialization vector for random encrypt
-
-        // Save in JSON format
-        $data = [
-            'key' => base64_encode($key),
-            'iv'  => base64_encode($iv),
-        ];
-
-        file_put_contents($_SERVER['DOCUMENT_ROOT'] . '/conf/crypto_keys.json', json_encode($data)); //Keys storage
-    } //Generate keys for crypt user info
-
-    protected function encrypting_data($user_data) {
-
-        if (!is_array($user_data)) {
-            echo "encrypting_data() expects array, got: " . gettype($user_data) . "<br>";
-            var_dump($user_data); // Shows the actual incoming data
-            exit;
-        }
-
-        $this->generate_crypto_keys();
-
-        $data = json_decode(file_get_contents($_SERVER['DOCUMENT_ROOT'] . '/conf/crypto_keys.json'), true); //keys storage
-
-        $cipher = 'AES-256-CBC'; // encrypt type
-
-        $key = base64_decode($data['key']);
-        $iv = base64_decode($data['iv']);
-
-        foreach ($user_data as $k => $v) {
-            if (!mb_check_encoding($v, 'UTF-8')) {
-                echo "Error with key [$k]: not UTF-8<br>";
-            }
-        } //Check encoding type
-
-        $json_data = json_encode($user_data, JSON_UNESCAPED_UNICODE);
-
-        if ($json_data === false) {
-            echo 'JSON error: ' . json_last_error_msg();
-            return;
-        } //Check on JSON errors
-
-        $encrypted = openssl_encrypt($json_data, $cipher, $key, 0, $iv);
-
-        if ($encrypted === false) {
-            echo 'Encoding error!';
-            return;
-        } //Check on encoding errors
-
-        file_put_contents($_SERVER['DOCUMENT_ROOT'] . '/conf/crypt_data.json', $encrypted); // Encrypting data storage
-    } //Crypt user info using keys
+    // -------------------------------------------------------------------------
 
     protected function translit($translit) {
 
@@ -707,48 +621,6 @@ EOT;
 
         return $translit_reverse; // return the result
     }
-
-    protected function get_decrypted_post_data() {
-
-        $crypto_file = $_SERVER['DOCUMENT_ROOT'] . '/conf/crypto_keys.json';
-
-        if (!file_exists($crypto_file)) {
-            echo "Файл ключей не найден";
-            return null;
-        }
-
-        $data = json_decode(file_get_contents($crypto_file), true);
-
-        $key = base64_decode($data['key']);
-        $iv = base64_decode($data['iv']);
-
-        $crypt_data_file = $_SERVER['DOCUMENT_ROOT'] . '/conf/crypt_data.json';
-
-        if (!file_exists($crypt_data_file)) {
-            echo "Файл шифра не найден";
-            return null;
-        }
-
-        $encrypted_data = file_get_contents($crypt_data_file);
-
-        $cipher = 'AES-256-CBC';
-
-        $decrypted = openssl_decrypt($encrypted_data, $cipher, $key, 0, $iv);
-
-        if ($decrypted === false) {
-            echo 'Ошибка расшифровки!';
-            return null;
-        }
-
-        $data = json_decode($decrypted, true);
-
-        if ($data === null) {
-            echo 'Ошибка JSON: ' . json_last_error_msg();
-            return null;
-        }
-
-        return $data;
-    }  //Decrypt user ino for future compare
 
     protected function setLogo($logo) {
         $this->logo = $logo;

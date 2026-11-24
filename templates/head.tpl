@@ -10,7 +10,7 @@
 
     <title><?= $pageData['title'] ?></title>
 
-    <link rel="shortcut icon" href="/assets/img/favicon.ico" type="image/x-icon">
+    <link rel="shortcut icon" href="/assets/img/logo-dark-70.png" type="image/x-icon">
 
     <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
 

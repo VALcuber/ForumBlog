@@ -190,27 +190,6 @@ function previewImage(event) {
   reader.readAsDataURL(event.target.files[0]);
 }
 
-document.addEventListener('DOMContentLoaded', function () {
-  const hiddenForm = document.getElementById('hiddenPostForm');
-
-  // Exit if form does not exist
-  if (!hiddenForm){
-    console.log('net formy');
-    return;
-  }
-
-  // Intercept link clicks and submit them through hidden form (except categories)
-  document.querySelectorAll('a').forEach(link => {
-    if (link.id !== 'categories-btn') {
-      link.addEventListener('click', function (e) {
-        e.preventDefault();
-        hiddenForm.action = this.href;
-        hiddenForm.submit();
-      });
-    }
-  });
-});
-
 // Admin panel toggle functionality
 document.addEventListener('DOMContentLoaded', function() {
   const adminToggle = document.getElementById('adminPanelToggle');
