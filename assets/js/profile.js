@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             hideAllInfoBoxes();
             let infoBox = document.createElement("div");
-            infoBox.classList.add(type === 'blog' ? 'info-box-blog' : (type === 'messages' ? 'info-box-messages' : (type === 'friends' ? 'info-box-friends' : 'info-box-forum'))); //class adding
+            infoBox.classList.add(type === 'blog' ? 'info-box-blog' : ((type === 'messages' || type === 'user_settings') ? 'info-box-messages' : (type === 'friends' ? 'info-box-friends' : 'info-box-forum'))); //class adding (settings looks like messages)
             infoBox.innerHTML = content;
             infoBox.dataset.type = type; // Store the type to track state
             infoContainer.appendChild(infoBox);

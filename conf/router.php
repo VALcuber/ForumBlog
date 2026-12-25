@@ -58,6 +58,11 @@ class Routing {
                 $modelName = "User_profileModel";
             }
 
+            elseif (isset($route[1]) && $route[1] === 'settings') {
+                $controllerName = "SettingsController";
+                $modelName = "SettingsModel";
+            }
+
             elseif (isset($route[1]) && $route[1] == 'AddNews') {
                 $controllerName = "AddNewsController";
                 $modelName = "AddNewsModel";

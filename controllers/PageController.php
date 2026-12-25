@@ -21,7 +21,7 @@ class PageController extends Controller {
 
         if (isset($_SERVER['HTTP_X_REQUESTED_WITH'])) {
             $page = isset($_POST['page']) ? (int)$_POST['page'] : 1;
-            $per_page = 5; // Comments on page numbers = 1
+            $per_page = $this->comments_per_page(); // 5 by default, the user can change it in /settings
             // 1. Receive comets through SQL (LIMIT/OFFSET)
             $comments = $this->model->get_comments($page, $per_page);
 

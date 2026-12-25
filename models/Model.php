@@ -72,27 +72,30 @@ class Model{
 
         $resultchkuser = array();
 
-        $sql = "SELECT `id`, `first_name`, `last_name`,`nickname`, `status`, `logo` FROM `users` WHERE `email` = :email and `pass` = :password ";
+        $sql = "SELECT `id`, `first_name`, `last_name`,`nickname`, `status`, `logo`, `pass` FROM `users` WHERE `email` = :email LIMIT 10";
 
         $smtpc = $this->db->prepare($sql);
         $smtpc->bindValue(":email", $email, PDO::PARAM_STR);
-        $smtpc->bindValue(":password", $password, PDO::PARAM_STR);
         $smtpc->execute();
 
-        if ($smtpc->rowCount() == 0){
-            $resultchkuser['user_id'] = '';
-            return $resultchkuser;
-        }
-        else {
-            $resc=$smtpc->fetch(PDO::FETCH_ASSOC);
-            foreach ($resc as $k => $v) {
-                // preg_match with /u checks UTF-8 validity and, unlike mb_check_encoding(), needs no mbstring
-                if (!preg_match('//u', (string)$v)) {
-                    echo "Проблема с [$k]: не UTF-8<br>";
-                }
+        $rows = $smtpc->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as $row) {
+            if (!$this->password_matches($row['pass'], $password)) {
+                continue;
             }
-            return $resc;
+
+            // The password was stored as plain text: turn it into a hash after the first successful login
+            if (!$this->password_is_hashed($row['pass'])) {
+                $this->set_user_password($row['id'], $password);
+            }
+
+            unset($row['pass']); // the password never leaves the model
+            return $row;
         }
+
+        $resultchkuser['user_id'] = '';
+        return $resultchkuser;
 
     }
 
@@ -180,36 +183,193 @@ class Model{
         return $smtpc->fetch(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Theme of the user: 'dark' (default) or 'light'.
-     */
-    public function get_user_theme($id) {
+    // ---- User settings (table user_settings) ---------------------------------------
+
+    /** Allowed values of every setting. The key is the column name in user_settings. */
+    public static function settings_rules() {
+        return [
+            'theme'             => ['dark', 'light', 'auto'],
+            'timezone'          => DateTimeZone::listIdentifiers(),
+            'comments_per_page' => [5, 10, 20, 50],
+        ];
+    }
+
+    /** Settings of the user. Anything missing or invalid is replaced by the default. */
+    public function get_user_settings($id) {
+        $settings = ['theme' => 'dark', 'timezone' => 'UTC', 'comments_per_page' => 5];
+        $row = false;
+
         try {
-            $stmt = $this->db->prepare("SELECT `theme` FROM `user_settings` WHERE `user_id` = :id");
+            $stmt = $this->db->prepare("SELECT `theme`, `timezone`, `comments_per_page` FROM `user_settings` WHERE `user_id` = :id ORDER BY `id` LIMIT 1");
             $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
             $stmt->execute();
-            return $stmt->fetchColumn() === 'light' ? 'light' : 'dark';
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
         } catch (Exception $e) {
-            return 'dark';
+            // The new columns are not there yet (update_user_settings.sql was not run): the theme must still work
+            try {
+                $stmt = $this->db->prepare("SELECT `theme` FROM `user_settings` WHERE `user_id` = :id ORDER BY `id` LIMIT 1");
+                $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
+                $stmt->execute();
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            } catch (Exception $e2) {
+                return $settings;
+            }
+        }
+
+        if (!$row) {
+            return $settings;
+        }
+
+        $rules = self::settings_rules();
+        foreach ($settings as $key => $default) {
+            if (isset($row[$key]) && in_array($row[$key], $rules[$key])) {
+                $settings[$key] = ($key === 'comments_per_page') ? (int)$row[$key] : $row[$key];
+            }
+        }
+
+        return $settings;
+    }
+
+    /** Theme of the user: 'dark' (default), 'light' or 'auto'. */
+    public function get_user_theme($id) {
+        $settings = $this->get_user_settings($id);
+        return $settings['theme'];
+    }
+
+    public function set_user_theme($id, $theme) {
+        return $this->save_user_setting($id, 'theme', $theme);
+    }
+
+    /** Saves one setting. $field and $value are checked against settings_rules(). */
+    public function save_user_setting($id, $field, $value) {
+        $rules = self::settings_rules();
+
+        if (!isset($rules[$field]) || !in_array($value, $rules[$field], true)) {
+            return false;
+        }
+
+        try {
+            if (!$this->ensure_user_settings_row($id)) {
+                return false;
+            }
+
+            // $field is safe: it is one of the keys of settings_rules()
+            $stmt = $this->db->prepare("UPDATE `user_settings` SET `$field` = :value WHERE `user_id` = :id");
+            $stmt->bindValue(':value', $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+            $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
+
+            return (bool)$stmt->execute();
+        } catch (Exception $e) {
+            return false;
         }
     }
 
-    /**
-     * Saves the theme of the user. Only 'dark' and 'light' are accepted.
-     */
-    public function set_user_theme($id, $theme) {
-        if (!in_array($theme, ['dark', 'light'], true)) {
+    /** Nothing creates the row of a user in user_settings, so it is created here when it is missing. */
+    protected function ensure_user_settings_row($id) {
+        $stmt = $this->db->prepare("INSERT INTO `user_settings` (`user_id`) SELECT :id FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `user_settings` WHERE `user_id` = :id2)");
+        $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
+        $stmt->bindValue(':id2', (int)$id, PDO::PARAM_INT);
+
+        return (bool)$stmt->execute();
+    }
+
+    // ---- Passwords --------------------------------------------------------------------
+
+    /** True if the stored value is a password_hash() hash (old accounts keep the password as plain text). */
+    protected function password_is_hashed($stored) {
+        $info = password_get_info((string)$stored);
+        return !empty($info['algo']);
+    }
+
+    protected function password_matches($stored, $plain) {
+        $stored = (string)$stored;
+        $plain = (string)$plain;
+
+        if ($stored === '') {
             return false;
         }
+
+        if ($this->password_is_hashed($stored)) {
+            return password_verify($plain, $stored);
+        }
+
+        return hash_equals($stored, $plain); // old account: the password is stored as plain text
+    }
+
+    public function verify_user_password($id, $plain) {
         try {
-            $stmt = $this->db->prepare("UPDATE `user_settings` SET `theme` = :theme WHERE `user_id` = :id");
-            $stmt->bindValue(':theme', $theme, PDO::PARAM_STR);
+            $stmt = $this->db->prepare("SELECT `pass` FROM `users` WHERE `id` = :id");
             $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
-            return $stmt->execute();
+            $stmt->execute();
+
+            return $this->password_matches($stmt->fetchColumn(), $plain);
         } catch (Exception $e) {
             return false;
         }
     }
+
+    public function set_user_password($id, $plain) {
+        try {
+            $stmt = $this->db->prepare("UPDATE `users` SET `pass` = :pass WHERE `id` = :id");
+            $stmt->bindValue(':pass', password_hash((string)$plain, PASSWORD_DEFAULT), PDO::PARAM_STR);
+            $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
+
+            return (bool)$stmt->execute();
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+
+    /** True if the account was created through Google (it has no password the user knows). */
+    public function user_has_google($id) {
+        try {
+            $stmt = $this->db->prepare("SELECT `google_id` FROM `users` WHERE `id` = :id");
+            $stmt->bindValue(':id', (int)$id, PDO::PARAM_INT);
+            $stmt->execute();
+            $google_id = $stmt->fetchColumn();
+
+            return $google_id !== false && $google_id !== null && $google_id !== '';
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+
+    // ---- Deleting an account ------------------------------------------------------------
+
+    /**
+     * Deletes the personal data of the account but keeps the row, because posts and comments
+     * point to it (foreign keys). On the site the author is shown as "Deleted user".
+     */
+    public function anonymize_user($id) {
+        $id = (int)$id;
+
+        try {
+            $this->db->beginTransaction();
+
+            $stmt = $this->db->prepare("UPDATE `users` SET `first_name` = '', `last_name` = '', `nickname` = 'Deleted user', `birthday` = '', `email` = :email, `pass` = :pass, `logo` = 'none', `status` = 'del', `google_id` = NULL WHERE `id` = :id");
+            $stmt->bindValue(':email', 'deleted-' . $id . '@deleted.invalid', PDO::PARAM_STR);
+            $stmt->bindValue(':pass', password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT), PDO::PARAM_STR);
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            if (!$stmt->execute()) {
+                throw new Exception('users update failed');
+            }
+
+            $stmt = $this->db->prepare("DELETE FROM `user_settings` WHERE `user_id` = :id");
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            if (!$stmt->execute()) {
+                throw new Exception('settings delete failed');
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            return false;
+        }
+    }
+
 
     /**
      * Lower-cases a UTF-8 string. Uses the mbstring extension when it is enabled; otherwise falls back

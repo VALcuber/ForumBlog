@@ -8,6 +8,7 @@ class Controller{
     protected $pageData = array();
     protected $logo;
     private $current_user_cache = false; // false = not loaded yet in this request
+    private $user_settings_cache = null; // settings of the logged-in user, loaded in controller()
 
     public function __construct() {
         $this->view = new View();
@@ -41,7 +42,9 @@ class Controller{
         if($data_users !== null){
 
             $env['id'] = $data_users['id'];
-            $this->pageData['theme'] = $this->model->get_user_theme($env['id']);
+            $this->user_settings_cache = $this->model->get_user_settings($env['id']);
+            $this->pageData['theme'] = $this->user_settings_cache['theme'];
+            $this->pageData['csrf'] = $this->csrf_token(); // for the settings forms and the quick settings window
             $this->pageData['nickname'] = $data_users['nickname'];
             $env['status'] = $data_users['status'];
             $user_logo = $this->model->check_logo($data_users['id']);
@@ -439,6 +442,52 @@ EOT;
      */
     protected function get_decrypted_post_data() {
         return $this->current_user();
+    }
+
+    // ---- Settings of the user, CSRF -----------------------------------------------
+
+    /** Settings of the logged-in user (defaults for a guest). */
+    protected function user_settings_data() {
+        if ($this->user_settings_cache === null) {
+            $this->user_settings_cache = ['theme' => 'dark', 'timezone' => 'UTC', 'comments_per_page' => 5];
+        }
+
+        return $this->user_settings_cache;
+    }
+
+    /** How many comments are shown on one page (5 by default). */
+    protected function comments_per_page() {
+        $settings = $this->user_settings_data();
+        return (int)$settings['comments_per_page'];
+    }
+
+    /**
+     * Shows a date from the database in the time zone chosen by the user.
+     * The date is read in the PHP time zone of the server (date_default_timezone_get()).
+     */
+    protected function user_date($datetime, $format = 'Y-m-d H:i') {
+        $settings = $this->user_settings_data();
+
+        try {
+            $date = new DateTime($datetime, new DateTimeZone(date_default_timezone_get()));
+            $date->setTimezone(new DateTimeZone($settings['timezone']));
+            return $date->format($format);
+        } catch (Exception $e) {
+            return (string)$datetime;
+        }
+    }
+
+    /** One random token per session: forms that change data send it back and csrf_check() compares it. */
+    protected function csrf_token() {
+        if (empty($_SESSION['csrf'])) {
+            $_SESSION['csrf'] = bin2hex(random_bytes(32));
+        }
+
+        return $_SESSION['csrf'];
+    }
+
+    protected function csrf_check($token) {
+        return !empty($_SESSION['csrf']) && is_string($token) && hash_equals($_SESSION['csrf'], $token);
     }
 
     // -------------------------------------------------------------------------

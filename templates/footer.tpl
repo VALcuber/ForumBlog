@@ -40,7 +40,7 @@
 
                     <li class="navbar-item py-2"><a href="/user_profile/messages" class="navbar-link">MESSAGES</a></li>
 
-                    <li class="navbar-item py-2"><a href="#" class="navbar-link">SETTINGS</a></li>
+                    <li class="navbar-item py-2"><a class="navbar-link" data-toggle="modal" data-target="#quickSettingsModal">SETTINGS</a></li>
 
                 </ul>
 
@@ -66,6 +66,50 @@
             </ul>
 
         </div> <!-- User side menu -->
+
+        <?php if (!empty($pageData['csrf'])): ?>
+        <div class="modal fade" id="quickSettingsModal" tabindex="-1" aria-labelledby="quickSettingsModalLabel" aria-hidden="true">
+
+            <div class="modal-dialog modal-sm modal-dialog-centered">
+
+                <div class="modal-content">
+
+                    <div class="modal-header">
+
+                        <h5 class="modal-title" id="quickSettingsModalLabel">Quick settings</h5>
+
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+
+                    </div>
+
+                    <div class="modal-body">
+
+                        <div class="mb-2">Theme</div>
+
+                        <div class="btn-group btn-group-sm d-flex" role="group" aria-label="Theme">
+                            <button type="button" class="btn btn-outline-secondary js-theme-btn" data-theme="dark">Dark</button>
+                            <button type="button" class="btn btn-outline-secondary js-theme-btn" data-theme="light">Light</button>
+                            <button type="button" class="btn btn-outline-secondary js-theme-btn" data-theme="auto">Auto</button>
+                        </div>
+
+                        <div class="small text-muted mt-2 js-settings-status" aria-live="polite"></div>
+
+                    </div>
+
+                    <div class="modal-footer">
+
+                        <a href="/settings" class="btn btn-primary btn-sm">All settings</a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div> <!-- Quick settings -->
+        <?php endif; ?>
 
         <div class="modal fade" id="signinModal" tabindex="-1" aria-labelledby="signinModalLabel" aria-hidden="true">
 
@@ -406,6 +450,8 @@
 
             <script src="/assets/js/index.js"></script>
 
+            <script src="/assets/js/settings.js"></script>
+
             <script src="/assets/js/category_blacklist.js"></script>
 
             <?= $pageData['script_page_all'] ?>
@@ -415,39 +461,40 @@
             <?= $pageData['script_page_pagination'] ?>
 
             <?php if (!empty($pageData['category_error'])): ?>
-                <script>
-                    // The server rejected the category name: reopen the form and put the typed values back.
-                    // Plain DOMContentLoaded (not $(fn)) so that it runs after the handlers registered in index.js
-                    document.addEventListener('DOMContentLoaded', function () {
-                        var data = <?= json_encode($pageData['category_form_data'] ?? new stdClass(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-                        var modal = $('#forum_blog_formModal');
-                        var trigger = $('[data-act]').filter(function () {
-                            return $(this).data('act') === data.target;
-                        })[0];
+            <script>
+                // The server rejected the category name: reopen the form and put the typed values back.
+                // Plain DOMContentLoaded (not $(fn)) so that it runs after the handlers registered in index.js
+                document.addEventListener('DOMContentLoaded', function () {
+                    var data = <?= json_encode($pageData['category_form_data'] ?? new stdClass(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+                    var modal = $('#forum_blog_formModal');
+                    var trigger = $('[data-act]').filter(function () {
+                        return $(this).data('act') === data.target;
+                    })[0];
 
-                        if (!trigger) { return; }
+                    if (!trigger) { return; }
 
-                        modal.one('shown.bs.modal', function () {
-                            var fields = {
-                                'category-input': data.Category,
-                                'category-desc-input': data.Category_Description,
-                                'subcategory-input': data.Subcategory,
-                                'description-input': data.Description
-                            };
-                            Object.keys(fields).forEach(function (id) {
-                                var el = document.getElementById(id);
-                                if (el) { el.value = fields[id] || ''; }
-                            });
-                            var nameInput = document.getElementById('category-input');
-                            if (nameInput) { nameInput.dispatchEvent(new Event('input')); }
+                    modal.one('shown.bs.modal', function () {
+                        var fields = {
+                            'category-input': data.Category,
+                            'category-desc-input': data.Category_Description,
+                            'subcategory-input': data.Subcategory,
+                            'description-input': data.Description
+                        };
+                        Object.keys(fields).forEach(function (id) {
+                            var el = document.getElementById(id);
+                            if (el) { el.value = fields[id] || ''; }
                         });
-
-                        modal.modal('show', trigger);
+                        var nameInput = document.getElementById('category-input');
+                        if (nameInput) { nameInput.dispatchEvent(new Event('input')); }
                     });
-                </script>
+
+                    modal.modal('show', trigger);
+                });
+            </script>
             <?php endif; ?>
 
         </footer>
     </body>
+
 
 </html>

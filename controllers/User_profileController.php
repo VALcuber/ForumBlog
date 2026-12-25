@@ -104,12 +104,11 @@ class User_profileController extends Controller {
 
         for ($i = 0; $i < $count_user_posts; $i++) {
             $user_posts_category_from_bd = $user_posts_array[$i]['Category'];
-            $user_posts_subcategory_from_bd = $user_posts_array[$i]['Subcategory'];
             $user_posts_description_from_bd = $user_posts_array[$i]['Description'];
             $user_posts_part_from_bd = $user_posts_array[$i]['Part'];
 
             $user_posts = <<<"EOT"
-<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_subcategory_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
+<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
 EOT;
             $result_forum_HTML .= $user_posts;
         }
@@ -127,12 +126,11 @@ EOT;
 
         for ($i = 0; $i < $count_user_posts; $i++) {
             $user_posts_category_from_bd = $user_posts_array[$i]['Category'];
-            $user_posts_subcategory_from_bd = $user_posts_array[$i]['Subcategory'];
             $user_posts_description_from_bd = $user_posts_array[$i]['Description'];
             $user_posts_part_from_bd = $user_posts_array[$i]['Part'];
 
             $user_posts = <<<"EOT"
-<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_subcategory_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
+<a href="/$user_posts_part_from_bd/$user_posts_category_from_bd/$user_posts_description_from_bd">$user_posts_description_from_bd</a>
 EOT;
             $result_blog_HTML .= $user_posts;
         }
@@ -225,15 +223,26 @@ EOT;
     }
 
     public function user_settings(){
-        return '<div id="themeSwitch" class="theme-switch text-center" data-current="<?= htmlspecialchars($pageData[\'theme\'] ?? \'dark\', ENT_QUOTES, \'UTF-8\') ?>">
-                    <div class="small mb-1">Theme</div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Theme">
-                        <button type="button" class="btn btn-outline-secondary theme-btn" data-theme="dark">Dark</button>
-                        <button type="button" class="btn btn-outline-secondary theme-btn" data-theme="light">Light</button>
-                    </div>
-                    <div class="theme-status small text-muted mt-1" aria-live="polite"></div>
-                </div>';
-
+        // Same card as MESSAGES and FRIENDS. The buttons are handled by assets/js/settings.js
+        return <<<'EOT'
+        <div class="card" style="width: 500px; overflow-y: auto;">
+          <div class="card-header text-center">Settings</div>
+          <ul class="list-group list-group-flush">
+            <li class="list-group-item">
+              <div class="small mb-1">Theme</div>
+              <div class="btn-group btn-group-sm d-flex" role="group" aria-label="Theme">
+                <button type="button" class="btn btn-outline-secondary js-theme-btn" data-theme="dark">Dark</button>
+                <button type="button" class="btn btn-outline-secondary js-theme-btn" data-theme="light">Light</button>
+                <button type="button" class="btn btn-outline-secondary js-theme-btn" data-theme="auto">Auto</button>
+              </div>
+              <div class="small text-muted mt-1 js-settings-status" aria-live="polite"></div>
+            </li>
+          </ul>
+          <div class="card-footer text-center">
+            <a href="/settings" class="btn btn-sm btn-primary">All settings</a>
+          </div>
+        </div>
+EOT;
     }
 
 }
