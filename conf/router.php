@@ -53,9 +53,13 @@ class Routing {
                 $modelName = "FriendsModel";
             }
 
-            elseif ($route[1] == 'user_profile' && $route[2] == $env['user_nickname']) {
+            elseif ($route[1] === 'user_profile' && !empty($route[2])) {
                 $controllerName = "User_profileController";
                 $modelName = "User_profileModel";
+            }
+
+            elseif ($route[1] == 'user_profile') {
+                throw new Exception("Page", 404);
             }
 
             elseif (isset($route[1]) && $route[1] === 'settings') {

@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Close info box when clicking outside of it
     document.addEventListener('click', function (event) {
-        if (currentBox && !infoContainer.contains(event.target) && event.target !== blogButton && event.target !== forumButton && event.target !== messagesButton && event.target !== friendssButton) {
+        if (currentBox && !infoContainer.contains(event.target) && event.target !== blogButton && event.target !== forumButton && event.target !== messagesButton && event.target !== friendsButton) {
             hideAllInfoBoxes();
         }
     });

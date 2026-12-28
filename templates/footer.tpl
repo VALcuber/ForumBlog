@@ -36,7 +36,7 @@
 
                 <ul class="navbar-nav flex-column">
 
-                    <li class="navbar-item py-2"><a href="/user_profile" class="navbar-link">PROFILE</a></li>
+                    <li class="navbar-item py-2"><a href="/user_profile/<?=$pageData['nickname']?>" class="navbar-link">PROFILE</a></li>
 
                     <li class="navbar-item py-2"><a href="/user_profile/messages" class="navbar-link">MESSAGES</a></li>
 

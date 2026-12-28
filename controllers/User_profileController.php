@@ -11,26 +11,60 @@ class User_profileController extends Controller {
     }
 
     public function index() {
+        global $env;
 
         $this->controller();
 
         if (($_POST['act'] ?? '') === 'Set theme') {
-            $this->save_theme(); // answers with JSON and stops
+            $this->save_theme();
         }
 
-        if(isset($_FILES['image'])){
-            $id = $this->current_user();
-            $this->image_upload();
-            $logo = $this->model->check_logo($id['id']);
-            $this->setLogo($logo);
+        $profile = $this->model->get_user_by_nickname($env['route-2'] ?? '');
+
+        if (!$profile) {
+            throw new Exception("Page", 404);
         }
+
+        $me = $this->current_user();
+        $isOwner = $me && $me['id'] == $profile['id'];
+
+        if ($isOwner && isset($_FILES['image'])) {
+            $this->image_upload();
+        }
+
+        $logo = $this->model->check_logo($profile['id']);
+
+        if (empty($_SESSION['friend_token'])) {
+            $_SESSION['friend_token'] = bin2hex(random_bytes(16));
+        }
+        $token = $_SESSION['friend_token'];
+
+        if ($me && isset($_POST['friend_action']) && hash_equals($token, (string)($_POST['token'] ?? ''))) {
+            $this->friend_action($me['id'], $profile['id'], $isOwner);
+        }
+
+        $this->pageData['friend_requests_count'] = 0;
+
+        if ($isOwner) {
+            $requests = $this->model->incoming_requests($me['id']);
+            $this->pageData['friend_requests_count'] = count($requests);
+
+            $this->pageData['user_friends_no_friends'] = $requests
+                ? $this->requests_card($requests, $token)
+                : $this->no_friends();
+        } else {
+            $this->pageData['user_friends_no_friends'] = $this->friend_button($me, $profile['id'], $token);
+        }
+
+        $this->pageData['is_owner'] = $isOwner;
+        $this->pageData['profile_nickname'] = htmlspecialchars($profile['nickname']);
+        $this->pageData['profile_avatar'] = $logo['logo'] == 'none' ? '' : '<img class="rounded-circle header__profile" src="' . $logo['logo'] . '">';
 
         $this->pageData['script_profile'] = '<script src="../assets/js/profile.js"></script><script src="../assets/js/dark_theme.js"></script>';
-        $this->pageData['user_forum_posts'] = $this->user_forum_posts();
-        $this->pageData['user_blog_posts'] = $this->user_blog_posts();
-        $this->pageData['user_messages_unread_inbox'] = $this->unread_inbox();
-        $this->pageData['user_friends_no_friends'] = $this->no_friends();
-        $this->pageData['user_settings'] = $this->user_settings();
+        $this->pageData['user_forum_posts'] = $this->user_forum_posts($profile['id']);
+        $this->pageData['user_blog_posts'] = $this->user_blog_posts($profile['id']);
+        $this->pageData['user_messages_unread_inbox'] = $isOwner ? $this->unread_inbox() : '';
+        $this->pageData['user_settings'] = $isOwner ? $this->user_settings() : '';
 
         $this->view->render($this->pageTpl, $this->pageData);
     }
@@ -93,13 +127,12 @@ class User_profileController extends Controller {
 
     }
 
-    private function user_forum_posts(){
-
-        $id = $this->current_user();
+    private function user_forum_posts($userId){
 
         $result_forum_HTML = '';
 
-        $user_posts_array = $this->model->user_forum_posts($id['id']);
+        $user_posts_array = $this->model->user_forum_posts($userId);
+
         $count_user_posts = count($user_posts_array);
 
         for ($i = 0; $i < $count_user_posts; $i++) {
@@ -115,13 +148,12 @@ EOT;
         return $result_forum_HTML;
     }
 
-    private function user_blog_posts(){
-
-        $id = $this->current_user();
+    private function user_blog_posts($userId){
 
         $result_blog_HTML = '';
 
-        $user_posts_array = $this->model->user_blog_posts($id['id']);
+        $user_posts_array = $this->model->user_blog_posts($userId);
+
         $count_user_posts = count($user_posts_array);
 
         for ($i = 0; $i < $count_user_posts; $i++) {
@@ -243,6 +275,70 @@ EOT;
           </div>
         </div>
 EOT;
+    }
+
+    private function friend_action($myId, $profileId, $isOwner) {
+        $action = $_POST['friend_action'];
+        $fromId = (int)($_POST['from_id'] ?? 0);
+
+        if ($isOwner && ($action === 'accept' || $action === 'decline')) {
+            $deleted = $this->model->delete_request($fromId, $myId);
+
+            if ($deleted && $action === 'accept' && !$this->model->are_friends($myId, $fromId)) {
+                $this->model->add_friend($fromId, $myId);
+            }
+        } elseif (!$isOwner && $action === 'send'
+            && !$this->model->are_friends($myId, $profileId)
+            && !$this->model->request_exists($profileId, $myId)) {
+            $this->model->send_request($myId, $profileId);
+        }
+
+        header('Location: ' . $_SERVER['REQUEST_URI']);
+        exit;
+    }
+
+    private function friend_form($token, $action, $label, $fromId = 0) {
+        return '<form method="post" action="" style="display:inline">'
+            . '<input type="hidden" name="token" value="' . $token . '">'
+            . '<input type="hidden" name="from_id" value="' . (int)$fromId . '">'
+            . '<button type="submit" class="btn btn-sm btn-primary m-1" name="friend_action" value="' . $action . '">' . $label . '</button></form>';
+    }
+
+    private function friend_button($me, $profileId, $token) {
+        if (!$me) {
+            return '<p>Войдите, чтобы добавить в друзья</p>';
+        }
+        if ($this->model->are_friends($me['id'], $profileId)) {
+            return '<p>Вы уже друзья</p>';
+        }
+        if ($this->model->request_exists($me['id'], $profileId)) {
+            return '<p>Заявка отправлена</p>';
+        }
+        if ($this->model->request_exists($profileId, $me['id'])) {
+            return '<p>Этот пользователь уже отправил вам заявку. Примите её в своём профиле.</p>';
+        }
+        return $this->friend_form($token, 'send', 'Добавить в друзья');
+    }
+
+    private function requests_card($requests, $token) {
+        $items = '';
+
+        foreach ($requests as $r) {
+            $nickname = htmlspecialchars($r['nickname']);
+            $items .= '<li class="list-group-item d-flex justify-content-between align-items-center">'
+                . '<a href="/user_profile/' . rawurlencode($r['nickname']) . '">' . $nickname . '</a>'
+                . '<div>'
+                . $this->friend_form($token, 'accept', 'Принять', $r['id'])
+                . $this->friend_form($token, 'decline', 'Отклонить', $r['id'])
+                . '</div></li>';
+        }
+
+        return '<div class="card" style="width: 500px; max-height: 250px; overflow-y: auto;">'
+            . '<div class="card-header text-center">Новые заявки</div>'
+            . '<ul class="list-group list-group-flush">' . $items . '</ul>'
+            . '<div class="card-footer text-center">'
+            . '<a href="/user_profile/friends" class="btn btn-sm btn-primary">All friends</a>'
+            . '</div></div>';
     }
 
 }

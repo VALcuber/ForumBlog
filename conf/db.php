@@ -69,6 +69,25 @@ class DB{
                     UNIQUE INDEX `section` (`section`, `name`)
                 ) ENGINE=InnoDB",
 
+                "friends" => "CREATE TABLE IF NOT EXISTS `friends` (
+                    `id` INT(11) NOT NULL AUTO_INCREMENT,
+                    `friend1_id` INT(11) NOT NULL,
+                    `friend2_id` INT(11) NOT NULL,
+                    `friends_from` DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    CONSTRAINT `friends_ibfk_1` FOREIGN KEY (`friend1_id`) REFERENCES `users` (`id`),
+                    CONSTRAINT `friends_ibfk_2` FOREIGN KEY (`friend2_id`) REFERENCES `users` (`id`)
+                ) ENGINE=InnoDB",
+
+                "friend_requests" => "CREATE TABLE IF NOT EXISTS `friend_requests` (
+                    `id` INT(11) NOT NULL AUTO_INCREMENT,
+                    `from_id` INT(11) NOT NULL,
+                    `to_id` INT(11) NOT NULL,
+                    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `from_to` (`from_id`, `to_id`)
+                ) ENGINE=InnoDB",
+
                 // 2. Tables with Foreign Keys (Must come after parent tables)
                 "blog_category" => "CREATE TABLE IF NOT EXISTS `blog_category` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,

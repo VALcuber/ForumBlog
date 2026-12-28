@@ -115,4 +115,46 @@ class User_profileModel extends Model {
         }
     }
 
+    public function get_user_by_nickname($nickname) {
+        $stmt = $this->db->prepare("SELECT `id`, `nickname` FROM `users` WHERE `nickname` = :nickname");
+        $stmt->execute([':nickname' => $nickname]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function are_friends($me, $other) {
+        $stmt = $this->db->prepare("SELECT 1 FROM friends
+        WHERE (friend1_id = ? AND friend2_id = ?) OR (friend1_id = ? AND friend2_id = ?) LIMIT 1");
+        $stmt->execute([$me, $other, $other, $me]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function add_friend($me, $other) {
+        $stmt = $this->db->prepare("INSERT INTO friends (friend1_id, friend2_id, friends_from) VALUES (?, ?, NOW())");
+        return $stmt->execute([$me, $other]);
+    }
+
+    public function request_exists($from, $to) {
+        $stmt = $this->db->prepare("SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?");
+        $stmt->execute([$from, $to]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function send_request($from, $to) {
+        $stmt = $this->db->prepare("INSERT IGNORE INTO friend_requests (from_id, to_id) VALUES (?, ?)");
+        return $stmt->execute([$from, $to]);
+    }
+
+    public function delete_request($from, $to) {
+        $stmt = $this->db->prepare("DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?");
+        $stmt->execute([$from, $to]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function incoming_requests($to) {
+        $stmt = $this->db->prepare("SELECT u.id, u.nickname FROM friend_requests r
+        INNER JOIN users u ON u.id = r.from_id WHERE r.to_id = ? ORDER BY r.created_at DESC");
+        $stmt->execute([$to]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
 }
