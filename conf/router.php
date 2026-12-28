@@ -53,7 +53,7 @@ class Routing {
                 $modelName = "FriendsModel";
             }
 
-            elseif ($route[1] == 'user_profile') {
+            elseif ($route[1] == 'user_profile' && $route[2] == $env['user_nickname']) {
                 $controllerName = "User_profileController";
                 $modelName = "User_profileModel";
             }

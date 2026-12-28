@@ -45,6 +45,7 @@ $env['status'] = $_POST['userid'] ?? '';
 $env['page_id'] = $_POST['page_id'] ?? '';;
 $env['action'] = $_POST['action'] ?? '';
 $env['token'] = $_POST['token'] ?? '';
+$env['user_nickname'] = '';
 
 // Downloading settings
 // Register an autoloader function

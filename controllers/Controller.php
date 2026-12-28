@@ -45,7 +45,7 @@ class Controller{
             $this->user_settings_cache = $this->model->get_user_settings($env['id']);
             $this->pageData['theme'] = $this->user_settings_cache['theme'];
             $this->pageData['csrf'] = $this->csrf_token(); // for the settings forms and the quick settings window
-            $this->pageData['nickname'] = $data_users['nickname'];
+            $this->pageData['nickname'] = $env['user_nickname'] = $data_users['nickname'];
             $env['status'] = $data_users['status'];
             $user_logo = $this->model->check_logo($data_users['id']);
 
