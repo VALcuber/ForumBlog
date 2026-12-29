@@ -87,6 +87,14 @@ class DB{
                     PRIMARY KEY (`id`),
                     UNIQUE KEY `from_to` (`from_id`, `to_id`)
                 ) ENGINE=InnoDB",
+                "message_requests" => "CREATE TABLE IF NOT EXISTS `message_requests` (
+                    `id` INT(11) NOT NULL AUTO_INCREMENT,
+                    `from_id` INT(11) NOT NULL,
+                    `to_id` INT(11) NOT NULL,
+                    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `from_to` (`from_id`, `to_id`)
+                ) ENGINE=InnoDB",
 
                 // 2. Tables with Foreign Keys (Must come after parent tables)
                 "blog_category" => "CREATE TABLE IF NOT EXISTS `blog_category` (

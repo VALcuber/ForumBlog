@@ -32,7 +32,7 @@
                     </li>
                     <li class="user-profile_li<?= $pageData['is_owner'] ? '' : ' hidden' ?>">
                         <input type="hidden" id="hiddenmessagesData" value="<?=htmlspecialchars($pageData['user_messages_unread_inbox'], ENT_QUOTES, 'UTF-8')?>">
-                        <button id="p.b.messages" class="list-group-item">MESSAGES</button>
+                        <button id="p.b.messages" class="list-group-item">MESSAGES <?=$pageData['message-notification']?></button>
                     </li>
                     <li class="user-profile_li">
                         <input type="hidden" id="hiddenblogData" value="<?=htmlspecialchars($pageData['user_blog_posts'], ENT_QUOTES, 'UTF-8')?>">
@@ -44,7 +44,7 @@
                     </li>
                     <li class="user-profile_li">
                         <input type="hidden" id="hiddenfriendsData" value="<?=htmlspecialchars($pageData['user_friends_no_friends'], ENT_QUOTES, 'UTF-8')?>">
-                        <button id="p.b.friends" class="list-group-item">FRIENDS <?=$pageData['notification']?></button>
+                        <button id="p.b.friends" class="list-group-item">FRIENDS <?=$pageData['friend-notification']?></button>
                     </li>
                 </ul>
             </div>

@@ -1088,3 +1088,31 @@ input:checked + .slider:before {
 div.user_image {
   min-height: 284px;
 }
+
+@media (min-width: 576px) {
+  .header button.header__profile {
+    display: grid !important;
+    padding: 0;
+  }
+}
+
+.header button.header__profile > * {
+  grid-area: 1 / 1;
+}
+
+.header button.header__profile > .bg-danger {
+  position: static !important;
+  transform: none !important;
+  margin: 4px !important;
+  place-self: start end;
+}
+
+.header button.header__profile > .bg-danger {
+  animation: dot-pulse 2s ease-out infinite;
+}
+
+@keyframes dot-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+  70%  { box-shadow: 0 0 0 8px rgba(220, 53, 69, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+}

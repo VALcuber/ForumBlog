@@ -337,12 +337,16 @@ EOT;
 
     private function notifications($isOwner,$me,$profile,$token){
 
-        $this->pageData['notification'] = '';
-        $this->pageData['group-notification'] = '';
+        $this->pageData['friend-notification'] = $this->pageData['message-notification'] = $this->pageData['group-notification'] = '';
 
         if ($isOwner) {
-            $requests = $this->model->incoming_requests($me['id']);
+            $all = $this->model->incoming_requests($me['id']);
+
+            $requests = array_filter($all, function ($r) { return $r['type'] === 'friend'; });
             $friend_requests_count = count($requests);
+
+            $requests2 = array_filter($all, function ($r) { return $r['type'] === 'message'; });
+            $message_requests_count = count($requests2);
 
             $this->pageData['user_friends_no_friends'] = $requests
                 ? $this->requests_card($requests, $token)
@@ -354,14 +358,22 @@ EOT;
         /** Friends button notification */
 
         if (!empty($friend_requests_count)){
-            $this->pageData['notification'] = <<<"EOT"
-                                                        <span style="background:#dc3545;color:#fff;border-radius:10px;padding:0 6px">$friend_requests_count</span>
+            $this->pageData['friend-notification'] = <<<"EOT"
+                <sup class="badge rounded-pill bg-danger" style="font-size:0.6rem; top:-1.2em;">$friend_requests_count</sup>
+EOT;
+        }
+
+        /** Friends button notification */
+
+        if (!empty($message_requests_count)){
+            $this->pageData['message-notification'] = <<<"EOT"
+                <sup class="badge rounded-pill bg-danger" style="font-size:0.6rem; top:-1.2em;">$message_requests_count</sup>
 EOT;
         }
 
         /** Group notofocation */
 
-        if (!empty($friend_requests_count)){ // Add message count
+        if (!empty($all)){ // Add message count
             $this->pageData['group-notification'] = <<<"EOT"
                 <span class="translate-middle p-1 bg-danger border border-light rounded-circle ms-2"></span>
 EOT;

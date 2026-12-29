@@ -151,10 +151,22 @@ class User_profileModel extends Model {
     }
 
     public function incoming_requests($to) {
-        $stmt = $this->db->prepare("SELECT u.id, u.nickname FROM friend_requests r
-        INNER JOIN users u ON u.id = r.from_id WHERE r.to_id = ? ORDER BY r.created_at DESC");
-        $stmt->execute([$to]);
+        $stmt = $this->db->prepare("
+        SELECT u.id, u.nickname, r.created_at, 'friend' AS type
+        FROM friend_requests r
+        INNER JOIN users u ON u.id = r.from_id
+        WHERE r.to_id = ?
+
+        UNION ALL
+
+        SELECT u.id, u.nickname, r.created_at, 'message' AS type
+        FROM message_requests r
+        INNER JOIN users u ON u.id = r.from_id
+        WHERE r.to_id = ?
+
+        ORDER BY created_at DESC
+    ");
+        $stmt->execute([$to, $to]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-
 }
