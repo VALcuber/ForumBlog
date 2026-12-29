@@ -1084,3 +1084,7 @@ input:checked + .slider:before {
 [data-theme="dark"] .logo-dark {
   display: block;
 }
+
+div.user_image {
+  min-height: 284px;
+}

@@ -43,18 +43,7 @@ class User_profileController extends Controller {
             $this->friend_action($me['id'], $profile['id'], $isOwner);
         }
 
-        $this->pageData['friend_requests_count'] = 0;
-
-        if ($isOwner) {
-            $requests = $this->model->incoming_requests($me['id']);
-            $this->pageData['friend_requests_count'] = count($requests);
-
-            $this->pageData['user_friends_no_friends'] = $requests
-                ? $this->requests_card($requests, $token)
-                : $this->no_friends();
-        } else {
-            $this->pageData['user_friends_no_friends'] = $this->friend_button($me, $profile['id'], $token);
-        }
+        $this->notifications($isOwner,$me,$profile,$token);
 
         $this->pageData['is_owner'] = $isOwner;
         $this->pageData['profile_nickname'] = htmlspecialchars($profile['nickname']);
@@ -298,26 +287,31 @@ EOT;
     }
 
     private function friend_form($token, $action, $label, $fromId = 0) {
-        return '<form method="post" action="" style="display:inline">'
+        return '<div class="card" style="width: 260px; height: auto; overflow-y: auto;">'
+            .'<form method="post" class="text-center" action="" style="display:inline">'
             . '<input type="hidden" name="token" value="' . $token . '">'
             . '<input type="hidden" name="from_id" value="' . (int)$fromId . '">'
-            . '<button type="submit" class="btn btn-sm btn-primary m-1" name="friend_action" value="' . $action . '">' . $label . '</button></form>';
+            . '<button type="submit" class="btn btn-sm btn-primary m-1" name="friend_action" value="' . $action . '">' . $label . '</button></form></div>';
     }
 
     private function friend_button($me, $profileId, $token) {
         if (!$me) {
-            return '<p>Войдите, чтобы добавить в друзья</p>';
+            return '<div class="card" style="width: 260px; height: auto; overflow-y: auto;">'
+                .'<p class="text-center">Log In to become friends</p></div>';
         }
         if ($this->model->are_friends($me['id'], $profileId)) {
-            return '<p>Вы уже друзья</p>';
+            return '<div class="card" style="width: 260px; height: auto; overflow-y: auto;">'
+                .'<p class="text-center">You are already friends</p></div>';
         }
         if ($this->model->request_exists($me['id'], $profileId)) {
-            return '<p>Заявка отправлена</p>';
+            return '<div class="card" style="width: 260px; height: auto; overflow-y: auto;">'
+                .'<p class="text-center">Request send</p></div>';
         }
         if ($this->model->request_exists($profileId, $me['id'])) {
-            return '<p>Этот пользователь уже отправил вам заявку. Примите её в своём профиле.</p>';
+            return '<div class="card" style="width: 260px; height: auto; overflow-y: auto;">'
+            .'<p class="text-center">Check profile for accept friend request.</p></div>';
         }
-        return $this->friend_form($token, 'send', 'Добавить в друзья');
+        return $this->friend_form($token, 'send', 'Add friend');
     }
 
     private function requests_card($requests, $token) {
@@ -328,17 +322,51 @@ EOT;
             $items .= '<li class="list-group-item d-flex justify-content-between align-items-center">'
                 . '<a href="/user_profile/' . rawurlencode($r['nickname']) . '">' . $nickname . '</a>'
                 . '<div>'
-                . $this->friend_form($token, 'accept', 'Принять', $r['id'])
-                . $this->friend_form($token, 'decline', 'Отклонить', $r['id'])
+                . $this->friend_form($token, 'accept', 'Accept', $r['id'])
+                . $this->friend_form($token, 'decline', 'Decline', $r['id'])
                 . '</div></li>';
         }
 
         return '<div class="card" style="width: 500px; max-height: 250px; overflow-y: auto;">'
-            . '<div class="card-header text-center">Новые заявки</div>'
+            . '<div class="card-header text-center">New requests</div>'
             . '<ul class="list-group list-group-flush">' . $items . '</ul>'
             . '<div class="card-footer text-center">'
             . '<a href="/user_profile/friends" class="btn btn-sm btn-primary">All friends</a>'
             . '</div></div>';
+    }
+
+    private function notifications($isOwner,$me,$profile,$token){
+
+        $this->pageData['notification'] = '';
+        $this->pageData['group-notification'] = '';
+
+        if ($isOwner) {
+            $requests = $this->model->incoming_requests($me['id']);
+            $friend_requests_count = count($requests);
+
+            $this->pageData['user_friends_no_friends'] = $requests
+                ? $this->requests_card($requests, $token)
+                : $this->no_friends();
+        } else {
+            $this->pageData['user_friends_no_friends'] = $this->friend_button($me, $profile['id'], $token);
+        }
+
+        /** Friends button notification */
+
+        if (!empty($friend_requests_count)){
+            $this->pageData['notification'] = <<<"EOT"
+                                                        <span style="background:#dc3545;color:#fff;border-radius:10px;padding:0 6px">$friend_requests_count</span>
+EOT;
+        }
+
+        /** Group notofocation */
+
+        if (!empty($friend_requests_count)){ // Add message count
+            $this->pageData['group-notification'] = <<<"EOT"
+                <span class="translate-middle p-1 bg-danger border border-light rounded-circle ms-2"></span>
+EOT;
+        }
+
     }
 
 }

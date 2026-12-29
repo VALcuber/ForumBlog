@@ -44,11 +44,7 @@
                     </li>
                     <li class="user-profile_li">
                         <input type="hidden" id="hiddenfriendsData" value="<?=htmlspecialchars($pageData['user_friends_no_friends'], ENT_QUOTES, 'UTF-8')?>">
-                        <button id="p.b.friends" class="list-group-item">FRIENDS
-                            <?php if (!empty($pageData['friend_requests_count'])): ?>
-                            <span style="background:#dc3545;color:#fff;border-radius:10px;padding:0 6px"><?= (int)$pageData['friend_requests_count'] ?></span>
-                            <?php endif; ?>
-                        </button>
+                        <button id="p.b.friends" class="list-group-item">FRIENDS <?=$pageData['notification']?></button>
                     </li>
                 </ul>
             </div>

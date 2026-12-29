@@ -38,7 +38,7 @@ $themePref = in_array($pageData['theme'] ?? 'dark', ['dark', 'light', 'auto'], t
 
     <link rel="shortcut icon" href="/assets/img/logo-dark-70.png" type="image/x-icon">
 
-    <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/assets/css/bootstrap.min.css?v=5.3">
 
     <base href="<?= (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . htmlspecialchars($_SERVER['HTTP_HOST'], ENT_QUOTES, 'UTF-8') . '/' ?>">
 
@@ -50,7 +50,7 @@ $themePref = in_array($pageData['theme'] ?? 'dark', ['dark', 'light', 'auto'], t
 
     <script src="/assets/js/jquery.min.js"></script>
 
-    <script src="/assets/js/bootstrap.min.js"></script>
+    <script src="/assets/js/bootstrap.bundle.min.js"></script>
 
 
 </head>
