@@ -30,7 +30,7 @@
                         <input type="hidden" id="hiddenuser_settingsData" value="<?=htmlspecialchars($pageData['user_settings'], ENT_QUOTES, 'UTF-8')?>">
                         <button id="p.b.user_settings" class="list-group-item">SETTINGS</button>
                     </li>
-                    <li class="user-profile_li<?= $pageData['is_owner'] ? '' : ' hidden' ?>">
+                    <li class="user-profile_li">
                         <input type="hidden" id="hiddenmessagesData" value="<?=htmlspecialchars($pageData['user_messages_unread_inbox'], ENT_QUOTES, 'UTF-8')?>">
                         <button id="p.b.messages" class="list-group-item">MESSAGES <?=$pageData['message-notification']?></button>
                     </li>

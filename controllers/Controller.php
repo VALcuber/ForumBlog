@@ -48,6 +48,9 @@ class Controller{
             $this->pageData['nickname'] = $env['user_nickname'] = $data_users['nickname'];
             $env['status'] = $data_users['status'];
             $user_logo = $this->model->check_logo($data_users['id']);
+            $this->pageData['group-notification'] = $this->model->has_requests($data_users['id'])
+                ? '<span class="translate-middle p-1 bg-danger border border-light rounded-circle ms-2"></span>'
+                : '';
 
             if ($user_logo['logo'] == 'none') {
                 $Fn = str_split($data_users['first_name']);

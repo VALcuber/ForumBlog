@@ -42,6 +42,7 @@ html[data-theme="dark"] .border-bottom { border-color: var(--dt-border) !importa
 html[data-theme="dark"] .card {
     background-color: var(--dt-surface);
     border-color: var(--dt-border);
+    color: var(--dt-text);
 }
 html[data-theme="dark"] .card-header,
 html[data-theme="dark"] .card-footer {

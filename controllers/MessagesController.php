@@ -66,7 +66,7 @@ class MessagesController extends Controller{
         $receiverId = (int)($_POST['receiver_id'] ?? 0);
         $content = trim($_POST['content'] ?? '');
 
-        if ($content !== '' && $receiverId > 0) {
+        if ($content !== '' && $receiverId > 0 && $this->model->has_conversation($senderId, $receiverId)) {
             // English comment: Save new message to the database
             $success = $this->model->sendMessage($senderId, $receiverId, $content);
 

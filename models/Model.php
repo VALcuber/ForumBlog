@@ -449,4 +449,22 @@ class Model{
         return in_array(self::normalizeCategoryName($name), self::parseCategoryBlacklist($raw), true);
     }
 
+    public function has_conversation($a, $b) {
+        $stmt = $this->db->prepare("SELECT 1 FROM messages
+        WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?) LIMIT 1");
+        $stmt->execute([$a, $b, $b, $a]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function has_requests($to) {
+        $stmt = $this->db->prepare("SELECT 1 FROM friend_requests WHERE to_id = ?
+        UNION ALL
+        SELECT 1 FROM message_requests WHERE to_id = ?
+        UNION ALL
+        SELECT 1 FROM messages WHERE receiver_id = ? AND is_read = 0
+        LIMIT 1");
+        $stmt->execute([$to, $to, $to]);
+        return (bool)$stmt->fetchColumn();
+    }
+
 }

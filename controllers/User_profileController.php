@@ -43,7 +43,15 @@ class User_profileController extends Controller {
             $this->friend_action($me['id'], $profile['id'], $isOwner);
         }
 
+        if ($me && isset($_POST['message_action']) && hash_equals($token, (string)($_POST['token'] ?? ''))) {
+            $this->message_action($me['id'], $profile['id'], $isOwner);
+        }
+
         $this->notifications($isOwner,$me,$profile,$token);
+
+        if (($_GET['ajax'] ?? '') === 'get_inbox') {
+            $this->inbox_json($isOwner);
+        }
 
         $this->pageData['is_owner'] = $isOwner;
         $this->pageData['profile_nickname'] = htmlspecialchars($profile['nickname']);
@@ -52,7 +60,6 @@ class User_profileController extends Controller {
         $this->pageData['script_profile'] = '<script src="../assets/js/profile.js"></script><script src="../assets/js/dark_theme.js"></script>';
         $this->pageData['user_forum_posts'] = $this->user_forum_posts($profile['id']);
         $this->pageData['user_blog_posts'] = $this->user_blog_posts($profile['id']);
-        $this->pageData['user_messages_unread_inbox'] = $isOwner ? $this->unread_inbox() : '';
         $this->pageData['user_settings'] = $isOwner ? $this->user_settings() : '';
 
         $this->view->render($this->pageTpl, $this->pageData);
@@ -183,7 +190,7 @@ EOT;
 EOT;
                 $senders[] = $user_posts;
             }
-            $this->pageData['senders'] = implode("\n", $senders);
+            return implode("\n", $senders);
         }
         else{
             return $user_posts = <<<"EOT"
@@ -314,6 +321,89 @@ EOT;
         return $this->friend_form($token, 'send', 'Add friend');
     }
 
+    private function inbox_json($isOwner) {
+        if (ob_get_length()) ob_clean();
+        header('Content-Type: application/json');
+
+        if (!$isOwner) {
+            echo json_encode(['status' => 'error']);
+            exit;
+        }
+
+        echo json_encode([
+            'status' => 'success',
+            'html' => $this->pageData['user_messages_unread_inbox']
+        ]);
+        exit;
+    }
+
+    private function message_action($myId, $profileId, $isOwner) {
+        $action = $_POST['message_action'];
+        $fromId = (int)($_POST['from_id'] ?? 0);
+        $location = $_SERVER['REQUEST_URI'];
+
+        if ($isOwner && ($action === 'accept' || $action === 'decline')) {
+            $deleted = $this->model->delete_message_request($fromId, $myId);
+
+            if ($deleted && $action === 'accept') {
+                if (!$this->model->has_conversation($myId, $fromId)) {
+                    $this->model->start_conversation($myId, $fromId);
+                }
+                $location = '/user_profile/messages?chat=' . $fromId;
+            }
+        } elseif (!$isOwner && $action === 'send'
+            && !$this->model->has_conversation($myId, $profileId)
+            && !$this->model->message_request_exists($profileId, $myId)) {
+            $this->model->send_message_request($myId, $profileId);
+        }
+
+        header('Location: ' . $location);
+        exit;
+    }
+
+    private function message_form($token, $action, $label, $fromId = 0) {
+        return '<div class="card" style="width: 260px; height: auto; overflow-y: auto;">'
+            .'<form method="post" class="text-center" action="" style="display:inline">'
+            . '<input type="hidden" name="token" value="' . $token . '">'
+            . '<input type="hidden" name="from_id" value="' . (int)$fromId . '">'
+            . '<button type="submit" class="btn btn-sm btn-primary m-1" name="message_action" value="' . $action . '">' . $label . '</button></form></div>';
+    }
+
+    private function message_button($me, $profileId, $token) {
+        $card = '<div class="card" style="width: 260px;"><p class="text-center">';
+
+        if (!$me) {
+            return $card . 'Log in to send messages</p></div>';
+        }
+        if ($this->model->has_conversation($me['id'], $profileId)) {
+            return '<div class="card text-center" style="width: 260px;"><a href="/user_profile/messages?chat=' . (int)$profileId . '" class="btn btn-sm btn-primary m-1">Send message request</a></div>';
+        }
+        if ($this->model->message_request_exists($me['id'], $profileId)) {
+            return $card . 'Request sent</p></div>';
+        }
+        if ($this->model->message_request_exists($profileId, $me['id'])) {
+            return $card . 'Check your profile to accept the request.</p></div>';
+        }
+        return '<div class="card text-center" style="width: 260px;">' . $this->message_form($token, 'send', 'Write message') . '</div>';
+    }
+
+    private function message_requests_card($requests, $token) {
+        $items = '';
+
+        foreach ($requests as $r) {
+            $items .= '<li class="list-group-item d-flex justify-content-between align-items-center">'
+                . '<a href="/user_profile/' . rawurlencode($r['nickname']) . '">' . htmlspecialchars($r['nickname']) . '</a>'
+                . '<div class="d-flex gap-1">'
+                . $this->message_form($token, 'accept', 'Accept', $r['id'])
+                . $this->message_form($token, 'decline', 'Decline', $r['id'])
+                . '</div></li>';
+        }
+
+        return '<div class="card" style="width: 500px; max-height: 250px; overflow-y: auto;">'
+            . '<div class="card-header text-center">Message requests</div>'
+            . '<ul class="list-group list-group-flush">' . $items . '</ul></div>';
+    }
+
     private function requests_card($requests, $token) {
         $items = '';
 
@@ -321,7 +411,7 @@ EOT;
             $nickname = htmlspecialchars($r['nickname']);
             $items .= '<li class="list-group-item d-flex justify-content-between align-items-center">'
                 . '<a href="/user_profile/' . rawurlencode($r['nickname']) . '">' . $nickname . '</a>'
-                . '<div>'
+                . '<div class="d-flex gap-1">'
                 . $this->friend_form($token, 'accept', 'Accept', $r['id'])
                 . $this->friend_form($token, 'decline', 'Decline', $r['id'])
                 . '</div></li>';
@@ -351,8 +441,13 @@ EOT;
             $this->pageData['user_friends_no_friends'] = $requests
                 ? $this->requests_card($requests, $token)
                 : $this->no_friends();
+
+            $this->pageData['user_messages_unread_inbox'] = $requests2
+                ? $this->message_requests_card($requests2, $token)
+                : $this->unread_inbox();
         } else {
             $this->pageData['user_friends_no_friends'] = $this->friend_button($me, $profile['id'], $token);
+            $this->pageData['user_messages_unread_inbox'] = $this->message_button($me, $profile['id'], $token);
         }
 
         /** Friends button notification */

@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', function () {
         pollInFlight = true;
 
         try {
-            const response = await fetch('/user_profile?ajax=get_inbox');
+            const response = await fetch(window.location.pathname + '?ajax=get_inbox');
             if (!response.ok) return;
 
             const data = await response.json();

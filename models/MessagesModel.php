@@ -27,10 +27,11 @@ class MessagesModel extends Model{
 
     public function getConversation($userId, $otherId) {
         // We select messages where (I am sender AND they are receiver) OR (I am receiver AND they are sender)
-        $sql = "SELECT * FROM `messages` 
-                WHERE (`sender_id` = :userId AND `receiver_id` = :otherId) 
-                   OR (`sender_id` = :otherId AND `receiver_id` = :userId)
-                ORDER BY `created_at` ASC"; // Assuming you have a timestamp column
+        $sql = "SELECT * FROM `messages`
+        WHERE ((`sender_id` = :userId AND `receiver_id` = :otherId)
+           OR (`sender_id` = :otherId AND `receiver_id` = :userId))
+          AND `content` <> ''
+        ORDER BY `created_at` ASC"; // Assuming you have a timestamp column
 
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(":userId", $userId, PDO::PARAM_INT);

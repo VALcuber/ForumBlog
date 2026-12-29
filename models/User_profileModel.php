@@ -169,4 +169,27 @@ class User_profileModel extends Model {
         $stmt->execute([$to, $to]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    public function message_request_exists($from, $to) {
+        $stmt = $this->db->prepare("SELECT 1 FROM message_requests WHERE from_id = ? AND to_id = ?");
+        $stmt->execute([$from, $to]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function send_message_request($from, $to) {
+        $stmt = $this->db->prepare("INSERT IGNORE INTO message_requests (from_id, to_id) VALUES (?, ?)");
+        return $stmt->execute([$from, $to]);
+    }
+
+    public function delete_message_request($from, $to) {
+        $stmt = $this->db->prepare("DELETE FROM message_requests WHERE from_id = ? AND to_id = ?");
+        $stmt->execute([$from, $to]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function start_conversation($from, $to) {
+        $stmt = $this->db->prepare("INSERT INTO messages (sender_id, receiver_id, content, is_read)
+    VALUES (?, ?, '', 0)");
+        return $stmt->execute([$from, $to]);
+    }
 }
