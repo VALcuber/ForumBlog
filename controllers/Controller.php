@@ -48,9 +48,14 @@ class Controller{
             $this->pageData['nickname'] = $env['user_nickname'] = $data_users['nickname'];
             $env['status'] = $data_users['status'];
             $user_logo = $this->model->check_logo($data_users['id']);
-            $this->pageData['group-notification'] = $this->model->has_requests($data_users['id'])
-                ? '<span class="translate-middle p-1 bg-danger border border-light rounded-circle ms-2"></span>'
-                : '';
+
+            if (($_GET['ajax'] ?? '') === 'notifications') {
+                header('Content-Type: application/json');
+                echo json_encode($this->model->notification_counts($data_users['id']));
+                exit;
+            }
+
+            $this->notifications($data_users['id']);
 
             if ($user_logo['logo'] == 'none') {
                 $Fn = str_split($data_users['first_name']);
@@ -689,6 +694,17 @@ EOT;
                                         </div>
 EOT;
 
+    }
+
+    private function notifications($userId) {
+        $counts = $this->model->notification_counts($userId);
+        $badge = '<sup class="badge rounded-pill bg-danger" style="font-size:0.6rem; top:-1.2em;">%d</sup>';
+
+        $this->pageData['friend-notification'] = $counts['friends'] ? sprintf($badge, $counts['friends']) : '';
+        $this->pageData['message-notification'] = $counts['messages'] ? sprintf($badge, $counts['messages']) : '';
+        $this->pageData['group-notification'] = ($counts['friends'] || $counts['messages'])
+            ? '<span class="translate-middle p-1 bg-danger border border-light rounded-circle ms-2"></span>'
+            : '';
     }
 
 }

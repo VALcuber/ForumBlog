@@ -452,6 +452,10 @@
 
             <script src="/assets/js/settings.js"></script>
 
+            <?php if (!empty($pageData['csrf'])): ?>
+            <script src="/assets/js/notifications.js"></script>
+            <?php endif; ?>
+
             <script src="/assets/js/category_blacklist.js"></script>
 
             <?= $pageData['script_page_all'] ?>

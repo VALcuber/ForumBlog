@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const blogData = document.getElementById("hiddenblogData").value;
     const forumData = document.getElementById("hiddenforumData").value;
     let messagesData = document.getElementById("hiddenmessagesData").value; // let: refreshed by the live update
-    const friendsData = document.getElementById("hiddenfriendsData").value;
+    let friendsData = document.getElementById("hiddenfriendsData").value;
 
     // Variable to track currently displayed info box
     let currentBox = null;
@@ -85,17 +85,25 @@ document.addEventListener('DOMContentLoaded', function () {
             const data = await response.json();
             if (data.status !== 'success') return;
 
-            // Nothing changed since the last check: do not touch the DOM
-            if (data.html === messagesData) return;
+            if (data.html !== messagesData) {
+                messagesData = data.html;
 
-            messagesData = data.html;
+                // If the Messages box is open right now, redraw it
+                if (currentBox && currentBox.dataset.type === 'messages') {
+                    currentBox.innerHTML = messagesData;
+                }
+            }
 
-            // If the Messages box is open right now, redraw it
-            if (currentBox && currentBox.dataset.type === 'messages') {
-                currentBox.innerHTML = messagesData;
+            if (typeof data.friends === 'string' && data.friends !== friendsData) {
+                friendsData = data.friends;
+
+                // If the Friends box is open right now, redraw it
+                if (currentBox && currentBox.dataset.type === 'friends') {
+                    currentBox.innerHTML = friendsData;
+                }
             }
         } catch (err) {
-            //console.error('Messages refresh error:', err);
+            console.error('Profile refresh error:', err);
         } finally {
             pollInFlight = false;
         }

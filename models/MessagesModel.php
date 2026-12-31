@@ -56,15 +56,26 @@ class MessagesModel extends Model{
     }
 
     public function sendMessage($userId, $otherId, $content){
-        // English comment: Insert new record into messages table
-        $sql = "INSERT INTO `messages` (`sender_id`, `receiver_id`, `content`, `is_read`) VALUES (:s, :r, :c, 0)";
+        $userId = (int)$userId;
+        $otherId = (int)$otherId;
+        $content = htmlspecialchars($content);
 
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindValue(':s', (int)$userId, PDO::PARAM_INT);
-        $stmt->bindValue(':r', (int)$otherId, PDO::PARAM_INT);
-        $stmt->bindValue(':c', htmlspecialchars($content), PDO::PARAM_STR);
+        // Reuse the empty row created on "Accept", if there is one
+        $update = $this->db->prepare("UPDATE `messages`
+        SET `sender_id` = ?, `receiver_id` = ?, `content` = ?, `is_read` = 0, `created_at` = NOW()
+        WHERE `content` = ''
+          AND ((`sender_id` = ? AND `receiver_id` = ?) OR (`sender_id` = ? AND `receiver_id` = ?))
+        LIMIT 1");
+        $update->execute([$userId, $otherId, $content, $userId, $otherId, $otherId, $userId]);
 
-        return $stmt->execute();
+        if ($update->rowCount() > 0) {
+            return true;
+        }
+
+        $stmt = $this->db->prepare("INSERT INTO `messages` (`sender_id`, `receiver_id`, `content`, `is_read`)
+        VALUES (?, ?, ?, 0)");
+
+        return $stmt->execute([$userId, $otherId, $content]);
     }
 
 

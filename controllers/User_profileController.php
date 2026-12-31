@@ -47,7 +47,7 @@ class User_profileController extends Controller {
             $this->message_action($me['id'], $profile['id'], $isOwner);
         }
 
-        $this->notifications($isOwner,$me,$profile,$token);
+        $this->profile_boxes($isOwner, $me, $profile, $token);
 
         if (($_GET['ajax'] ?? '') === 'get_inbox') {
             $this->inbox_json($isOwner);
@@ -178,7 +178,7 @@ EOT;
                 $nickname = htmlspecialchars($value['nickname']);
 
                 $user_posts = <<<"EOT"
-        <div class="card" style="width: 500px; height: 250px; overflow-y: auto;">
+        <div class="card" style="width: 500px; height: auto; overflow-y: auto;">
           <div class="card-header text-center">Messages</div>
           <ul class="list-group list-group-flush">
             <li class="list-group-item" data-user-id="$id" data-user="$nickname" style="cursor:pointer">$nickname</li>
@@ -236,7 +236,7 @@ EOT;
         }
         else{
             return $user_posts = <<<"EOT"
-        <div class="card" style="width: 500px; height: 205px; overflow-y: auto;">
+        <div class="card" style="width: 500px; height: 172px; overflow-y: auto;">
           <ul class="list-group list-group-flush">
             <li class="d-flex list-group-item justify-content-center">Please</li>
             <li class="d-flex list-group-item justify-content-center">make</li>
@@ -332,7 +332,8 @@ EOT;
 
         echo json_encode([
             'status' => 'success',
-            'html' => $this->pageData['user_messages_unread_inbox']
+            'html' => $this->pageData['user_messages_unread_inbox'],
+            'friends' => $this->pageData['user_friends_no_friends']
         ]);
         exit;
     }
@@ -425,55 +426,24 @@ EOT;
             . '</div></div>';
     }
 
-    private function notifications($isOwner,$me,$profile,$token){
-
-        $this->pageData['friend-notification'] = $this->pageData['message-notification'] = $this->pageData['group-notification'] = '';
-
+    private function profile_boxes($isOwner, $me, $profile, $token) {
         if ($isOwner) {
             $all = $this->model->incoming_requests($me['id']);
-
             $requests = array_filter($all, function ($r) { return $r['type'] === 'friend'; });
-            $friend_requests_count = count($requests);
-
-            $requests2 = array_filter($all, function ($r) { return $r['type'] === 'message'; });
-            $message_requests_count = count($requests2);
+            $message_requests = array_filter($all, function ($r) { return $r['type'] === 'message'; });
 
             $this->pageData['user_friends_no_friends'] = $requests
                 ? $this->requests_card($requests, $token)
                 : $this->no_friends();
 
-            $this->pageData['user_messages_unread_inbox'] = $requests2
-                ? $this->message_requests_card($requests2, $token)
+            $this->pageData['user_messages_unread_inbox'] = $message_requests
+                ? $this->message_requests_card($message_requests, $token)
                 : $this->unread_inbox();
         } else {
+            $this->pageData['friend-notification'] = $this->pageData['message-notification'] = '';
             $this->pageData['user_friends_no_friends'] = $this->friend_button($me, $profile['id'], $token);
             $this->pageData['user_messages_unread_inbox'] = $this->message_button($me, $profile['id'], $token);
         }
-
-        /** Friends button notification */
-
-        if (!empty($friend_requests_count)){
-            $this->pageData['friend-notification'] = <<<"EOT"
-                <sup class="badge rounded-pill bg-danger" style="font-size:0.6rem; top:-1.2em;">$friend_requests_count</sup>
-EOT;
-        }
-
-        /** Friends button notification */
-
-        if (!empty($message_requests_count)){
-            $this->pageData['message-notification'] = <<<"EOT"
-                <sup class="badge rounded-pill bg-danger" style="font-size:0.6rem; top:-1.2em;">$message_requests_count</sup>
-EOT;
-        }
-
-        /** Group notofocation */
-
-        if (!empty($all)){ // Add message count
-            $this->pageData['group-notification'] = <<<"EOT"
-                <span class="translate-middle p-1 bg-danger border border-light rounded-circle ms-2"></span>
-EOT;
-        }
-
     }
 
 }

@@ -38,3 +38,5 @@
         </div>
     </div>
 </main>
+
+<script src="/assets/js/emoji.js"></script>

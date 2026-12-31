@@ -456,15 +456,13 @@ class Model{
         return (bool)$stmt->fetchColumn();
     }
 
-    public function has_requests($to) {
-        $stmt = $this->db->prepare("SELECT 1 FROM friend_requests WHERE to_id = ?
-        UNION ALL
-        SELECT 1 FROM message_requests WHERE to_id = ?
-        UNION ALL
-        SELECT 1 FROM messages WHERE receiver_id = ? AND is_read = 0
-        LIMIT 1");
+    public function notification_counts($to) {
+        $stmt = $this->db->prepare("SELECT
+        (SELECT COUNT(*) FROM friend_requests WHERE to_id = ?) AS friends,
+        (SELECT COUNT(*) FROM message_requests WHERE to_id = ?)
+        + (SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0) AS messages");
         $stmt->execute([$to, $to, $to]);
-        return (bool)$stmt->fetchColumn();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
 }
