@@ -165,10 +165,8 @@ html{
 
 }
 
-.main { 
-
-  min-height: 75.5vh;
-
+.main {
+  flex: 1 0 auto;
 }
 
 .footer{

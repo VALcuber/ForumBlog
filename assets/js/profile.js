@@ -111,6 +111,30 @@ document.addEventListener('DOMContentLoaded', function () {
 
     setInterval(refreshMessages, POLL_INTERVAL_MS);
 
+    // Accept / Decline without reloading the page
+    infoContainer.addEventListener('submit', async function (event) {
+        const button = event.submitter;
+
+        // Only request buttons: other forms work as usual
+        if (!button || (button.value !== 'accept' && button.value !== 'decline')) return;
+
+        event.preventDefault();
+        button.disabled = true;
+
+        const body = new FormData(event.target);
+        body.append(button.name, button.value);
+
+        try {
+            const response = await fetch(window.location.pathname, { method: 'POST', body: body });
+            if (!response.ok) throw new Error('Server returned ' + response.status);
+
+            await refreshMessages(); // redraw the list: the next request takes the free place
+        } catch (err) {
+            console.error('Request action error:', err);
+            button.disabled = false;
+        }
+    });
+
     // Check right away when the user returns to this tab
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshMessages();

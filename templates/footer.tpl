@@ -435,13 +435,12 @@
 
             <div class="container-fluid h-100">
 
-                <div class="row px-4 py-2 h-100 align-items-center justify-content-between">
+                <div class="d-flex px-4 py-2 h-100 align-items-center justify-content-between">
 
-                    <h3>Footer</h3>
+                    <h3 class="mb-0">Footer</h3>
 
-                    <div class="d-flex justify-content-end">
-                        <h5>Admin email:<?= htmlspecialchars($pageData['publick_admin_email']['contact_email']) ?></h5>
-                    </div>
+                    <h5 class="mb-0">Admin email:<?= htmlspecialchars($pageData['publick_admin_email']['contact_email']) ?></h5>
+
                 </div>
 
             </div>

@@ -215,24 +215,21 @@ EOT;
         $friends[] = '';
 
         if ($friends_inbox != NULL){
+            $items = '';
+
             foreach ($friends_inbox as $value) {
                 $id = ($value['friend1_id'] == $env['id']) ? $value['friend2_id'] : $value['friend1_id'];
                 $nickname = htmlspecialchars($value['nickname']);
 
-                $user_posts = <<<"EOT"
-        <div class="card" style="width: 500px; max-height: 250px; overflow-y: auto;">
-          <div class="card-header text-center">Friends</div>
-          <ul class="list-group list-group-flush">
-            <li class="list-group-item" data-user-id="$id" data-user="$nickname" style="cursor:pointer">$nickname</li>
-          </ul>
-          <div class="card-footer text-center">
-            <a href="/user_profile/friends" class="btn btn-sm btn-primary">All friends</a>
-          </div>
-        </div>
-EOT;
-                $friends[] = $user_posts;
+                $items .= '<li class="list-group-item" data-user-id="' . $id . '" data-user="' . $nickname . '" style="cursor:pointer">' . $nickname . '</li>';
             }
-            return $this->pageData['friends'] = implode("\n", $friends);
+
+            return '<div class="card" style="width: 500px; max-height: 250px; overflow-y: auto;">'
+                . '<div class="card-header text-center">Friends</div>'
+                . '<ul class="list-group list-group-flush">' . $items . '</ul>'
+                . '<div class="card-footer text-center">'
+                . '<a href="/user_profile/friends" class="btn btn-sm btn-primary">All friends</a>'
+                . '</div></div>';
         }
         else{
             return $user_posts = <<<"EOT"
@@ -433,7 +430,7 @@ EOT;
             $message_requests = array_filter($all, function ($r) { return $r['type'] === 'message'; });
 
             $this->pageData['user_friends_no_friends'] = $requests
-                ? $this->requests_card($requests, $token)
+                ? $this->requests_card(array_slice($requests, 0, 3), $token)
                 : $this->no_friends();
 
             $this->pageData['user_messages_unread_inbox'] = $message_requests
